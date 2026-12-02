@@ -1,37 +1,68 @@
 # ---------------------------------------------------------------------------
-# Каждый мессенджер — отдельный контейнер (общая база, общий ENCRYPTION_KEY).
+# Букля — контейнеры ботов (общая база, общий ENCRYPTION_KEY).
 #
-# Только Telegram:    docker compose --profile telegram up -d --build
-# Только ВКонтакте:   docker compose --profile vk up -d --build
-# Telegram + ВК:      docker compose --profile all up -d --build
+# Запуск:
+#   Только Telegram:    docker compose --profile telegram up -d --build
+#   Только ВКонтакте:   docker compose --profile vk up -d --build
+#   Telegram + ВК:      docker compose --profile all up -d --build
 #
 # Профиль можно один раз задать в .env (его читает сам docker compose):
 #   COMPOSE_PROFILES=all        — и дальше просто: docker compose up -d --build
 #
-# С PostgreSQL:       добавьте профиль postgres (COMPOSE_PROFILES=all,postgres)
-#                     и в .env: DATABASE_URL=postgresql+asyncpg://buklya:buklya@postgres:5432/buklya
+# С PostgreSQL:       добавьте профиль postgres (COMPOSE_PROFILES=all,postgres),
+#                     POSTGRES_PASSWORD и в .env:
+#                     DATABASE_URL=postgresql+asyncpg://buklya:<пароль>@postgres:5432/buklya
 # Логи контейнеров:   docker compose logs -f telegram vk
 #
+# Откуда берутся переменные:
+#   Значения подставляются из .env рядом с этим файлом (docker compose читает его
+#   сам), либо из файла, указанного через --env-file, либо из переменных стека
+#   Portainer. В этом файле только имена переменных — секретов здесь нет.
+#
 # Пути на хосте задаются переменными (по умолчанию — папка проекта):
-#   ENV_FILE  — файл с переменными окружения   (по умолчанию ./.env)
 #   DATA_DIR  — каталог для данных/БД          (по умолчанию ./data)
 #   LOGS_DIR  — каталог для логов              (по умолчанию ./logs)
+#   На сервере лучше абсолютные пути: DATA_DIR=/opt/buklya/data
 # providers.yaml и locales/ копируются в образ при сборке; чтобы править их без
-# пересборки, смонтируйте их в docker-compose.override.yml.
+# пересборки, локально они смонтированы в docker-compose.override.yml.
 #
 # Новая платформа: добавьте сервис по образцу ниже (command: … <имя платформы>).
 # ---------------------------------------------------------------------------
 
-# Общие настройки контейнеров ботов (образ один, платформа выбирается командой)
+# Общие настройки контейнеров ботов (Dockerfile один, тег образа — у каждого свой)
 x-bot: &bot
   build: .
   pull_policy: build
   restart: unless-stopped
-  env_file: ${ENV_FILE:-.env}
   environment:
     # Внутри контейнера пути фиксированы, они смонтированы как тома ниже
-    LOG_DIR: /app/logs
-    PROVIDERS_FILE: /app/providers.yaml
+    - LOG_DIR=/app/logs
+    - PROVIDERS_FILE=/app/providers.yaml
+    # Короткая запись (имя без значения) — взять значение из окружения Compose:
+    # локально из .env, на сервере из --env-file или переменных стека Portainer.
+    # Незаданная переменная просто не попадает в контейнер (работает значение по
+    # умолчанию из buklya/config.py).
+    - BOTS
+    - TELEGRAM_TOKEN
+    - TELEGRAM_ALLOWED_USERS
+    - VK_TOKEN
+    - VK_GROUP_ID
+    - VK_ALLOWED_USERS
+    - ENCRYPTION_KEY
+    - OLD_ENCRYPTION_KEYS
+    - DATABASE_URL
+    - DATABASE_ECHO
+    - POLL_INTERVAL
+    - POLL_CONCURRENCY
+    - MAIL_TIMEOUT
+    - LAST_MESSAGES_COUNT
+    - MAX_ATTACHMENT_SIZE
+    - ATTACH_HTML_ORIGINAL
+    - LINK_CODE_TTL_MINUTES
+    - LOCALE
+    - LOG_LEVEL
+    - LOG_RETENTION_DAYS
+    - LOG_COLOR
   volumes:
     - ${DATA_DIR:-./data}:/app/data
     - ${LOGS_DIR:-./logs}:/app/logs
@@ -40,16 +71,16 @@ services:
   telegram:
     <<: *bot
     image: buklya-telegram:latest
-    profiles: [ "telegram", "all" ]
+    profiles: ["telegram", "all"]
     container_name: buklya-telegram
-    command: [ "python", "-m", "buklya", "telegram" ]
+    command: ["python", "-m", "buklya", "telegram"]
 
   vk:
     <<: *bot
     image: buklya-vk:latest
-    profiles: [ "vk", "all" ]
+    profiles: ["vk", "all"]
     container_name: buklya-vk
-    command: [ "python", "-m", "buklya", "vk" ]
+    command: ["python", "-m", "buklya", "vk"]
 
 volumes:
   pgdata:

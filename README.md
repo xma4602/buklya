@@ -22,6 +22,8 @@ docker compose up -d --build
 docker compose logs -f telegram vk
 ```
 
+Все значения из `.env` compose передаёт в контейнеры; сам файл в git не попадает и в образ не копируется. Для разработки `docker-compose.override.yml` монтирует код, `locales/` и `providers.yaml` — правки применяются после `docker compose restart telegram vk`, без пересборки.
+
 База SQLite окажется в `./data`, логи — в `./logs`.
 
 ### Какие контейнеры запускаются
@@ -44,10 +46,48 @@ docker compose logs -f telegram vk
 
 В `.env`:
 ```
-DATABASE_URL=postgresql+asyncpg://buklya:buklya@postgres:5432/buklya
+DATABASE_URL=postgresql+asyncpg://buklya:секрет@postgres:5432/buklya
 COMPOSE_PROFILES=all,postgres
+POSTGRES_PASSWORD=секрет
 ```
-Драйвер `asyncpg` уже установлен в образе. Пароль Postgres в `docker-compose.yml` поменяйте на свой.
+Драйвер `asyncpg` уже установлен в образе. Пароль из `POSTGRES_PASSWORD` подставляется в контейнер Postgres, и он должен совпадать с паролем в `DATABASE_URL`.
+
+## Запуск на сервере
+
+Значения секретов держите вне репозитория — в отдельном файле:
+
+```bash
+sudo install -m 600 /dev/null /etc/buklya/buklya.env
+sudo nano /etc/buklya/buklya.env      # те же переменные, что в .env
+```
+
+Обязательно задайте абсолютные пути, иначе данные окажутся в папке проекта:
+
+```
+COMPOSE_PROFILES=all
+DATA_DIR=/opt/buklya/data
+LOGS_DIR=/opt/buklya/logs
+ENCRYPTION_KEY=...
+```
+
+Запуск:
+
+```bash
+cd /opt/buklya
+docker compose --env-file /etc/buklya/buklya.env up -d --build
+```
+
+`--env-file` подставляет значения в compose-файл, а в контейнеры они попадают через `environment`. Файл не коммитится и в образ не попадает (`.env` есть в `.dockerignore`).
+
+### Portainer (стек из Git)
+
+Portainer запускает `docker compose` внутри своего контейнера, поэтому файла с переменными рядом с compose нет. Задайте их в **Stack → Environment variables**:
+
+- `COMPOSE_PROFILES=all` — иначе профили не активируются и не запустится ни один контейнер;
+- `ENCRYPTION_KEY`, `TELEGRAM_TOKEN`, `VK_TOKEN` и остальные настройки;
+- `DATA_DIR=/opt/buklya/data`, `LOGS_DIR=/opt/buklya/logs` — обязательно абсолютные пути: Portainer клонирует стек в версионные каталоги (`/data/compose/<id>/v1`, `v2`, …), и относительный `./data` при обновлении стека окажется в новом каталоге.
+
+Директиву `env_file:` в compose не используйте: в Git-стеке Portainer не создаёт `.env`, и деплой падает с `env file /data/compose/<id>/.env not found`. `docker-compose.override.yml` Portainer тоже не применяет — он запускает только указанный файл.
 
 ## Запуск без Docker
 
@@ -114,7 +154,7 @@ python -m buklya              # боты из BOTS или все, для кот�
 
 ## Тексты и локализация
 
-Все сообщения и подписи кнопок обоих ботов лежат в одном файле **`locales/ru.yaml`**. Чтобы поменять формулировку, отредактируйте файл и перезапустите бота (в Docker — пересоберите образ или смонтируйте `locales/` томом).
+Все сообщения и подписи кнопок обоих ботов лежат в одном файле **`locales/ru.yaml`**. Чтобы поменять формулировку, отредактируйте файл и перезапустите бота (`docker compose restart telegram vk` — локально `locales/` уже смонтирован через `docker-compose.override.yml`; на сервере нужна пересборка образа).
 
 - Ключи вложенные: `accounts.added`, `compose.btn_send` и т.д.; `{name}` — подстановки из кода.
 - Разметка — простой HTML (`<b>`, `<i>`, `<u>`, `<code>`, `<a href>`). Telegram показывает его как есть, ВКонтакте переводит в своё форматирование (жирный, курсив, подчёркнутый, ссылки).
@@ -152,6 +192,7 @@ python -m buklya              # боты из BOTS или все, для кот�
 | Переменная | По умолчанию | Описание |
 |---|---|---|
 | `COMPOSE_PROFILES` | — | Какие контейнеры запускает Docker: `telegram`, `vk`, `all` (+`postgres`) |
+| `DATA_DIR` / `LOGS_DIR` | `./data`, `./logs` | Каталоги на хосте для БД и логов (на сервере — абсолютные пути) |
 | `BOTS` | пусто (все с токеном) | Какие боты запускает `python -m buklya` без аргументов |
 | `TELEGRAM_TOKEN` | — | Токен Telegram-бота |
 | `TELEGRAM_ALLOWED_USERS` | пусто (все) | Telegram ID через запятую |
@@ -160,6 +201,7 @@ python -m buklya              # боты из BOTS или все, для кот�
 | `VK_ALLOWED_USERS` | пусто (все) | ID пользователей ВКонтакте через запятую |
 | `ENCRYPTION_KEY` | — | Мастер-ключ шифрования (`python -m buklya.crypto`), один на все контейнеры |
 | `DATABASE_URL` | `sqlite+aiosqlite:///data/buklya.db` | Строка подключения SQLAlchemy |
+| `POSTGRES_PASSWORD` | `buklya` | Пароль контейнера PostgreSQL (должен совпадать с `DATABASE_URL`) |
 | `LINK_CODE_TTL_MINUTES` | 10 | Срок действия кода связки мессенджеров |
 | `POLL_INTERVAL` | 60 | Интервал проверки почты, сек |
 | `POLL_CONCURRENCY` | 5 | Одновременных подключений к почте |
