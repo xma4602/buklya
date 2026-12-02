@@ -25,7 +25,7 @@
 # Общие настройки контейнеров ботов (образ один, платформа выбирается командой)
 x-bot: &bot
   build: .
-  image: buklya:latest
+  pull_policy: build
   restart: unless-stopped
   env_file: ${ENV_FILE:-.env}
   environment:
@@ -39,27 +39,17 @@ x-bot: &bot
 services:
   telegram:
     <<: *bot
-    profiles: ["telegram", "all"]
+    image: buklya-telegram:latest
+    profiles: [ "telegram", "all" ]
     container_name: buklya-telegram
-    command: ["python", "-m", "buklya", "telegram"]
+    command: [ "python", "-m", "buklya", "telegram" ]
 
   vk:
     <<: *bot
-    profiles: ["vk", "all"]
+    image: buklya-vk:latest
+    profiles: [ "vk", "all" ]
     container_name: buklya-vk
-    command: ["python", "-m", "buklya", "vk"]
-
-  postgres:
-    image: postgres:16-alpine
-    profiles: ["postgres"]
-    container_name: buklya-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: buklya
-      POSTGRES_USER: buklya
-      POSTGRES_PASSWORD: buklya
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+    command: [ "python", "-m", "buklya", "vk" ]
 
 volumes:
   pgdata:
