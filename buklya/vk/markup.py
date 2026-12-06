@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urlsplit
 
 #: Максимальная длина сообщения ВКонтакте (с запасом от лимита 4096)
 VK_TEXT_LIMIT = 4000
@@ -139,6 +141,57 @@ def split_plain(text: str, limit: int) -> list[str]:
     if current:
         chunks.append(current)
     return [chunk for chunk in chunks if chunk.strip()] or [""]
+
+
+# ============================================================================ ссылки в тексте
+#: Ссылка в виде «текст (https://…)» или просто URL. Текст перед скобками не должен
+#: содержать другую ссылку — иначе в анкор попадёт лишнее.
+_TEXT_LINK_RE = re.compile(
+    r"(?P<label>(?:(?!https?://)[^\n()]){1,300}?)[ \t]*\((?P<url>https?://[^\s)]+)\)"
+    r"|(?P<bare>https?://[^\s<>\"']+)",
+    re.IGNORECASE,
+)
+#: Знаки, которые не относятся к адресу, если стоят в самом конце
+_TRAILING_PUNCT = ".,;:!?)]}…"
+
+
+def _link_text(url: str) -> str:
+    """Видимый текст ссылки без явного адреса — домен."""
+    host = urlsplit(url).netloc
+    if host.startswith("www."):
+        host = host[4:]
+    return host or "ссылка"
+
+
+def linkify_plain(text: str) -> str:
+    """
+    Превращает ссылки в обычном тексте в HTML-ссылки.
+
+    Для ВКонтакте это даёт кликабельный текст: адрес не печатается явно,
+    а передаётся в `format_data` (см. `html_to_vk`).
+    """
+    text = text or ""
+    result: list[str] = []
+    pos = 0
+    for match in _TEXT_LINK_RE.finditer(text):
+        result.append(html.escape(text[pos:match.start()], quote=False))
+        if match.group("bare") is not None:
+            url = match.group("bare")
+            tail = ""
+            while url and url[-1] in _TRAILING_PUNCT:
+                tail = url[-1] + tail
+                url = url[:-1]
+            if url:
+                label = _link_text(url)
+                result.append(f'<a href="{html.escape(url, quote=True)}">{html.escape(label, quote=False)}</a>')
+            result.append(html.escape(tail, quote=False))
+        else:
+            url = match.group("url")
+            label = (match.group("label") or "").strip() or _link_text(url)
+            result.append(f'<a href="{html.escape(url, quote=True)}">{html.escape(label, quote=False)}</a>')
+        pos = match.end()
+    result.append(html.escape(text[pos:], quote=False))
+    return "".join(result)
 
 
 # ============================================================================ ВКонтакте -> HTML

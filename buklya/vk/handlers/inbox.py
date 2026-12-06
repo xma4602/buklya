@@ -140,7 +140,6 @@ async def open_message(ctx: Ctx) -> None:
         email=email,
         ref_id=ref_id,
         title=t.plain("email.opened"),
-        attach_html=ctx.settings.attach_html_original,
     )
 
 

@@ -77,7 +77,7 @@ class VkApp:
             allowed_users=vk.allowed_users,
         )
         self.dispatcher = VkDispatcher(self.deps)
-        self.notifier = VkNotifier(self.gateway, attach_html=settings.attach_html_original)
+        self.notifier = VkNotifier(self.gateway)
         self.group_id = vk.group_id
         self._register()
 

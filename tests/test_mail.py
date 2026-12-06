@@ -5,7 +5,7 @@ from email.message import EmailMessage
 
 from buklya.mail.composer import build_message, parse_recipients, reply_subject, telegram_html_to_email_html
 from buklya.mail.models import Attachment, MailCredentials
-from buklya.mail.parser import html_to_text, parse_email
+from buklya.mail.parser import format_date, html_to_text, normalize_text, parse_email, to_plain_text
 from buklya.telegram.render import split_text
 
 
@@ -42,12 +42,41 @@ def test_html_only_email():
                     subtype="html")
     parsed = parse_email(msg.as_bytes(), 1)
     assert "Строка 1\nСтрока 2" in parsed.text
-    assert "• пункт" in parsed.text
+    assert "пункт" in parsed.text and "•" not in parsed.text
     assert "ссылка (https://x.ru)" in parsed.text
 
 
 def test_html_to_text_strips_scripts():
     assert html_to_text("<style>x{}</style><script>alert(1)</script>Hi") == "Hi"
+
+
+def test_html_email_has_no_tags_or_markup():
+    text = to_plain_text("<p><b>Жирный</b> и <a href='https://x.ru'>ссылка</a></p>")
+    assert text == "Жирный и ссылка (https://x.ru)"
+    text = to_plain_text("<div>Привет</div><div>***важно***</div>")
+    assert text == "Привет\nважно"
+    assert to_plain_text("<p>Первый</p><p>Второй</p>") == "Первый\n\nВторой"
+
+
+def test_date_format():
+    assert format_date("Mon, 05 Dec 2026 14:33:00 +0300") == "05.12.2026 14:33"
+    assert format_date("") == ""
+    assert format_date("не дата") == "не дата"
+
+
+def test_normalize_text_removes_invisible_and_extra_blank_lines():
+    text = "Первый\u200b абзац\n\n\u200b\n \u00a0 \nВторой\tабзац"
+    assert normalize_text(text) == "Первый абзац\n\nВторой абзац"
+    # Брайлевский пробел часто используют для «пустых» строк
+    text = "Бесплатно по полису ОМС\n\n" + "⠀" * 50 + "\n\nПриглашение на диспансеризацию"
+    assert normalize_text(text) == "Бесплатно по полису ОМС\n\nПриглашение на диспансеризацию"
+
+
+def test_list_marker_on_separate_line_is_removed():
+    text = "Как записаться\n\n•\n\nНа Госуслугах"
+    assert normalize_text(text) == "Как записаться\n\nНа Госуслугах"
+    assert normalize_text("Как записаться\n\n• На Госуслугах") == "Как записаться\n\nНа Госуслугах"
+    assert normalize_text("- Первый\n* Второй\n+ Третий") == "Первый\nВторой\nТретий"
 
 
 def test_build_reply_with_formatting_and_attachment():

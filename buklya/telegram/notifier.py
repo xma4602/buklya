@@ -20,9 +20,8 @@ class TelegramNotifier:
 
     platform = PLATFORM
 
-    def __init__(self, bot: Bot, attach_html: bool = True) -> None:
+    def __init__(self, bot: Bot) -> None:
         self.bot = bot
-        self.attach_html = attach_html
 
     async def send_email(self, external_id: str, *, account_title: str, email: ParsedEmail, ref_id: int) -> None:
         try:
@@ -32,7 +31,6 @@ class TelegramNotifier:
                 account_title=account_title,
                 email=email,
                 ref_id=ref_id,
-                attach_html=self.attach_html,
             )
         except TelegramForbiddenError as exc:  # пользователь заблокировал бота
             raise RecipientUnavailable(str(exc)) from exc

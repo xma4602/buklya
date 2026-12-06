@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from buklya.i18n import Safe, Translator
 from buklya.mail.models import ParsedEmail
+from buklya.mail.parser import format_date, to_plain_text
 
 
 def clip(text: str, limit: int = 300) -> str:
@@ -18,24 +19,30 @@ def clip(text: str, limit: int = 300) -> str:
 
 
 def email_header_html(tr: Translator, account_title: str, email: ParsedEmail, title: str) -> Safe:
-    """Шапка письма: ящик, отправитель, тема, дата, вложения."""
-    lines = [
-        tr("email.header_title", title=title, account=clip(account_title, 100)),
-        tr("email.from", value=clip(email.from_)),
-    ]
-    if email.to:
-        lines.append(tr("email.to", value=clip(email.to)))
+    """Шапка письма: отправитель, получатель, тема, дата, вложения."""
+    lines = [tr("email.header_title", title=title)]
+    if email.from_:
+        lines.append(tr("email.from", value=clip(email.from_)))
+    # Ящик получателя показываем в «Кому» (даже если заголовок To пуст)
+    to = email.to or account_title
+    if to:
+        lines.append(tr("email.to", value=clip(to)))
     if email.cc:
         lines.append(tr("email.cc", value=clip(email.cc)))
     lines.append(tr("email.subject", value=clip(email.subject)))
     if email.date:
-        lines.append(tr("email.date", value=clip(email.date)))
+        lines.append(tr("email.date", value=clip(format_date(email.date))))
     if email.attachments:
         names = clip(", ".join(a.filename for a in email.attachments), 500)
         lines.append(tr("email.attachments", count=len(email.attachments), names=names))
     if email.skipped_attachments:
         lines.append(tr("email.skipped", names=clip(", ".join(email.skipped_attachments), 500)))
     return Safe("\n".join(lines))
+
+
+def email_body_text(tr: Translator, email: ParsedEmail) -> str:
+    """Тело письма — чистый текст без разметки и HTML-тегов."""
+    return to_plain_text(email.text) or tr.plain("email.empty_body")
 
 
 def has_multiple_recipients(email: ParsedEmail) -> bool:

@@ -150,12 +150,10 @@ async def test_vk_full_flow(tmp_path):
     new_mail = next(m for m in api.sent if "Новое письмо" in m["text"])
     assert new_mail["peer"] == VK_ID
     assert "me@yandex.ru" in new_mail["text"] and "Отчёт за неделю" in new_mail["text"]
-    assert any(item["type"] == "bold" for item in new_mail["items"])
+    # В письме нет оформления, а HTML-оригинал не прикладывается
+    assert not new_mail["items"]
+    assert all(name not in ("letter.zip", "letter.html") for name, _ in api.uploads)
     assert ("план.xlsx", b"xlsx") in api.uploads
-    # HTML-оригинал — в zip: .html ВКонтакте не принимает
-    import io, zipfile
-    archive = next(data for name, data in api.uploads if name == "letter.zip")
-    assert zipfile.ZipFile(io.BytesIO(archive)).read("letter.html") == "<p>Добрый день!</p>".encode()
     assert any(m["attachment"] and "план.xlsx" in m["text"] for m in api.sent)
     assert (await repo.list_accounts(vk_user))[0].last_uid == 11
 

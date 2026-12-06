@@ -8,16 +8,14 @@
 
 from __future__ import annotations
 
-import io
 import logging
-import zipfile
 
-from buklya.i18n import Safe, escape
+from buklya.i18n import Safe
 from buklya.mail.models import Attachment, ParsedEmail
-from buklya.services.render import email_header_html, has_multiple_recipients
+from buklya.services.render import email_body_text, email_header_html, has_multiple_recipients
 from buklya.vk.api import VkApiError, VkGateway, VkUserUnavailable
 from buklya.vk.keyboards import email_actions
-from buklya.vk.markup import VK_TEXT_LIMIT, html_to_vk, split_plain
+from buklya.vk.markup import VK_TEXT_LIMIT, html_to_vk, linkify_plain, split_plain
 from buklya.vk.texts import t
 
 logger = logging.getLogger(__name__)
@@ -51,17 +49,16 @@ async def send_email(
     email: ParsedEmail,
     ref_id: int,
     title: str | None = None,
-    attach_html: bool = True,
 ) -> None:
     """Отправляет письмо в чат: шапка + текст + кнопки + вложения."""
     header = email_header_html(t, account_title, email, title or t.plain("email.new"))
     separator = Safe("\n" + t("email.separator") + "\n")
-    body = email.text or t.plain("email.empty_body")
+    body = email_body_text(t, email)
 
     # Первая часть должна уместиться вместе с шапкой (длина считается по тексту без разметки)
     header_len = len(html_to_vk(header + separator).text)
     part_limit = max(VK_TEXT_LIMIT - header_len - 10, 1000)
-    chunks = [escape(chunk) for chunk in split_plain(body, part_limit)]
+    chunks = [linkify_plain(chunk) for chunk in split_plain(body, part_limit)]
     chunks[0] = header + separator + chunks[0]
 
     truncated = len(chunks) > MAX_BODY_MESSAGES
@@ -88,23 +85,10 @@ async def send_email(
     # Полный текст, если он не поместился
     if truncated:
         await _send_file(api, peer_id, body.encode("utf-8"), "letter.txt", t("email.full_text_caption"))
-    # Оригинальная HTML-версия (картинки, таблицы и вёрстка видны в браузере)
-    # ВКонтакте не принимает .html-документы, поэтому оригинал отправляется в zip
-    if attach_html and email.html.strip():
-        await _send_file(api, peer_id, zip_single("letter.html", email.html.encode("utf-8")), "letter.zip",
-                         t("email.html_caption"))
-
-
-def zip_single(filename: str, data: bytes) -> bytes:
-    """Архив из одного файла (в памяти)."""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(filename, data)
-    return buffer.getvalue()
 
 
 async def _send_file(api: VkGateway, peer_id: int, data: bytes, filename: str, caption: str) -> None:
-    """Служебный файл (полный текст / HTML-оригинал); ошибка загрузки не критична."""
+    """Служебный файл (полный текст письма); ошибка загрузки не критична."""
     try:
         attachment = await api.upload_doc(peer_id, data, filename)
         await api.send(peer_id, html_to_vk(caption), attachment=attachment)

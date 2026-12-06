@@ -15,7 +15,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 
 from buklya.mail.models import ParsedEmail
-from buklya.services.render import email_header_html, has_multiple_recipients
+from buklya.services.render import email_body_text, email_header_html, has_multiple_recipients
 from buklya.telegram.keyboards import email_actions
 from buklya.telegram.texts import t
 
@@ -77,12 +77,11 @@ async def send_email(
     email: ParsedEmail,
     ref_id: int,
     title: str | None = None,
-    attach_html: bool = True,
 ) -> None:
     """Отправляет письмо в чат: шапка + текст + кнопки + вложения."""
     header = email_header(account_title, email, title or t.plain("email.new"))
     separator = "\n" + t("email.separator") + "\n"
-    body = email.text or t.plain("email.empty_body")
+    body = email_body_text(t, email)
 
     # Режем текст так, чтобы первая часть уместилась вместе с шапкой
     # (остальные части того же размера — так проще и надёжнее)
@@ -121,11 +120,4 @@ async def send_email(
     if truncated:
         await bot.send_document(
             chat_id, BufferedInputFile(body.encode("utf-8"), filename="letter.txt"), caption=t("email.full_text_caption")
-        )
-    # Оригинальная HTML-версия (картинки, таблицы и вёрстка видны в браузере)
-    if attach_html and email.html.strip():
-        await bot.send_document(
-            chat_id,
-            BufferedInputFile(email.html.encode("utf-8"), filename="letter.html"),
-            caption=t("email.html_caption"),
         )

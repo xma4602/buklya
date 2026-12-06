@@ -61,11 +61,10 @@ class TelegramApp:
     platform = PLATFORM
 
     def __init__(self, ctx: AppContext, tg_settings: TelegramSettings | None = None) -> None:
-        settings = ctx.settings
         tg = tg_settings or get_telegram_settings()
         self.bot = Bot(tg.token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
         self.dp = build_dispatcher(ctx, tg.allowed_users)
-        self.notifier = TelegramNotifier(self.bot, attach_html=settings.attach_html_original)
+        self.notifier = TelegramNotifier(self.bot)
 
     async def start(self) -> None:
         """Проверяет токен и регистрирует команды (до запуска поллинга)."""

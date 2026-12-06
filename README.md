@@ -207,7 +207,6 @@ python -m buklya              # боты из BOTS или все, для кот�
 | `POLL_CONCURRENCY` | 5 | Одновременных подключений к почте |
 | `LAST_MESSAGES_COUNT` | 10 | Писем на странице списка (во ВКонтакте — не больше 7) |
 | `MAX_ATTACHMENT_SIZE` | 49 МБ | Крупнее — не пересылаются (лимит Telegram 50 МБ) |
-| `ATTACH_HTML_ORIGINAL` | true | Прикладывать HTML-оригинал письма |
 | `LOCALE` | ru | Язык текстов (`locales/<язык>.yaml`) |
 | `LOG_LEVEL` / `LOG_DIR` / `LOG_RETENTION_DAYS` | INFO / logs / 30 | Логирование |
 | `LOG_COLOR` | auto | Цвет в консоли: auto / true / false |

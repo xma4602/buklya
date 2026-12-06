@@ -227,21 +227,20 @@ inbox:
 email:
   new: 📬 Новое письмо
   opened: ✉️ Письмо
-  header_title: "{title} · <b>{account}</b>"
-  from: "<b>От:</b> {value}"
-  to: "<b>Кому:</b> {value}"
-  cc: "<b>Копия:</b> {value}"
-  subject: "<b>Тема:</b> {value}"
-  date: "<b>Дата:</b> {value}"
-  attachments: "📎 <b>Вложения ({count}):</b> {names}"
-  skipped: "⚠️ <b>Слишком большие, не пересланы:</b> {names}"
-  separator: "━━━━━━━━━━━━"
+  header_title: "{title}"
+  from: "От: {value}"
+  to: "Кому: {value}"
+  cc: "Копия: {value}"
+  subject: "Тема: {value}"
+  date: "Дата: {value}"
+  attachments: "📎 Вложения ({count}): {names}"
+  skipped: "⚠️ Слишком большие, не пересланы: {names}"
+  separator: "━━━━━━━━━━━━━━━━━━━━━━━━━"
   empty_body: (пустое письмо)
-  too_long: "<i>… письмо слишком длинное, полный текст — в файле ниже.</i>"
+  too_long: "… письмо слишком длинное, полный текст — в файле ниже."
   attachment_caption: "📎 {name}"
-  attachment_failed: "⚠️ Не удалось переслать вложение <b>{name}</b>: {error}"
+  attachment_failed: "⚠️ Не удалось переслать вложение {name}: {error}"
   full_text_caption: 📄 Полный текст письма
-  html_caption: 🌐 Оригинал письма (HTML)
   btn_reply: ↩️ Ответить
   btn_reply_all: ↩️ Ответить всем
   btn_seen: ✅ Прочитано

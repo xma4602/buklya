@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from buklya.i18n import Locale, Safe, Translator
-from buklya.vk.markup import html_to_vk, vk_to_html
+from buklya.vk.markup import html_to_vk, linkify_plain, vk_to_html
 
 ROOT = Path(__file__).resolve().parent.parent
 #: t("ключ" / t.plain("ключ" / tr("ключ" — литеральные ключи в коде
@@ -53,3 +53,11 @@ def test_vk_markup_roundtrip():
 
     html = vk_to_html("😀 жирный <тег>", {"items": [{"type": "bold", "offset": 3, "length": 6}]})
     assert html == "😀 <b>жирный</b> &lt;тег&gt;"
+
+
+def test_vk_links_hide_explicit_url():
+    vk = html_to_vk(linkify_plain("Подробнее (https://example.ru/page) и https://ya.ru/page."))
+    assert vk.text == "Подробнее и ya.ru."
+    spans = {i["type"]: i for i in vk.items}
+    assert spans["url"]["url"] == "https://ya.ru/page"
+    assert len([i for i in vk.items if i["type"] == "url"]) == 2

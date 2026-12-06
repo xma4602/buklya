@@ -133,7 +133,6 @@ async def open_message(
         email=email,
         ref_id=ref_id,
         title=t.plain("email.opened"),
-        attach_html=settings.attach_html_original,
     )
 
 

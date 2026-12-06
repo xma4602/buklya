@@ -103,9 +103,6 @@ class Settings(BaseSettings):
     #: Ограничение Bot API на отправку файла — 50 МБ.
     max_attachment_size: int = 49 * 1024 * 1024
 
-    #: Прикладывать к сообщению исходную HTML-версию письма файлом
-    attach_html_original: bool = True
-
     #: Путь к файлу с пресетами почтовых провайдеров
     providers_file: Path = BASE_DIR / "providers.yaml"
 
