@@ -154,7 +154,9 @@ async def test_vk_full_flow(tmp_path):
     assert not new_mail["items"]
     assert all(name not in ("letter.zip", "letter.html") for name, _ in api.uploads)
     assert ("план.xlsx", b"xlsx") in api.uploads
-    assert any(m["attachment"] and "план.xlsx" in m["text"] for m in api.sent)
+    # Вложение прикреплено к сообщению с письмом, а не отправлено отдельно
+    assert new_mail["attachment"] == "doc-1_1"
+    assert [m for m in api.sent if m["attachment"]] == [new_mail]
     assert (await repo.list_accounts(vk_user))[0].last_uid == 11
 
     # --- ответ из нескольких сообщений

@@ -2,8 +2,8 @@
 Отображение писем во ВКонтакте.
 
 Письмо превращается в одно или несколько сообщений (лимит ВКонтакте — 4096
-символов), затем отдельными сообщениями отправляются вложения: картинки —
-как фото, остальное — как документы.
+символов). Вложения загружаются (картинки — как фото, остальное — как
+документы) и прикрепляются к этим сообщениям, а не отправляются отдельно.
 """
 
 from __future__ import annotations
@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 #: Максимум сообщений с текстом одного письма; остальное — файлом
 MAX_BODY_MESSAGES = 5
+#: ВКонтакте принимает не больше 10 вложений в одном сообщении
+MAX_ATTACHMENTS_PER_MESSAGE = 10
 
 #: Картинки, которые отправляются как фото (остальные файлы — документами)
 PHOTO_TYPES = {"image/jpeg", "image/png", "image/gif"}
@@ -66,21 +68,34 @@ async def send_email(
         chunks = chunks[:MAX_BODY_MESSAGES]
         chunks[-1] += "\n\n" + t("email.too_long")
 
-    keyboard = email_actions(ref_id, has_multiple_recipients(email))
-    for index, chunk in enumerate(chunks):
-        is_last = index == len(chunks) - 1
-        await api.send(peer_id, html_to_vk(chunk), keyboard=keyboard if is_last else None)
-
-    # Вложения письма
+    # Вложения загружаем заранее и прикрепляем к сообщению с письмом
+    attachments: list[str] = []
     for att in email.attachments:
         try:
-            attachment = await upload_attachment(api, peer_id, att)
-            await api.send(peer_id, html_to_vk(t("email.attachment_caption", name=att.filename)), attachment=attachment)
+            attachments.append(await upload_attachment(api, peer_id, att))
         except VkUserUnavailable:
             raise
         except VkApiError as exc:
             logger.warning("Не удалось отправить вложение %s: %s", att.filename, exc)
-            await api.send(peer_id, html_to_vk(t("email.attachment_failed", name=att.filename, error=str(exc))))
+
+    groups = [
+        attachments[index:index + MAX_ATTACHMENTS_PER_MESSAGE]
+        for index in range(0, len(attachments), MAX_ATTACHMENTS_PER_MESSAGE)
+    ]
+    keyboard = email_actions(ref_id, has_multiple_recipients(email))
+    for index, chunk in enumerate(chunks):
+        is_last = index == len(chunks) - 1
+        group = groups[index] if index < len(groups) else []
+        await api.send(
+            peer_id,
+            html_to_vk(chunk),
+            keyboard=keyboard if is_last else None,
+            attachment=",".join(group) or None,
+        )
+
+    # Совсем много вложений: остальные группы — отдельными сообщениями без подписей
+    for group in groups[len(chunks):]:
+        await api.send(peer_id, html_to_vk(""), attachment=",".join(group))
 
     # Полный текст, если он не поместился
     if truncated:

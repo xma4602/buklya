@@ -238,8 +238,6 @@ email:
   separator: "━━━━━━━━━━━━━━━━━━━━━━━━━"
   empty_body: (пустое письмо)
   too_long: "… письмо слишком длинное, полный текст — в файле ниже."
-  attachment_caption: "📎 {name}"
-  attachment_failed: "⚠️ Не удалось переслать вложение {name}: {error}"
   full_text_caption: 📄 Полный текст письма
   btn_reply: ↩️ Ответить
   btn_reply_all: ↩️ Ответить всем

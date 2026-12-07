@@ -2,7 +2,8 @@
 Отображение писем в Telegram.
 
 Письмо превращается в одно или несколько сообщений (лимит Telegram — 4096
-символов на сообщение), затем отдельными файлами отправляются вложения.
+символов на сообщение). Короткое письмо с вложениями уходит подписью к первому
+файлу, остальные файлы отправляются без подписей (Telegram показывает имя файла).
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from buklya.telegram.texts import t
 logger = logging.getLogger(__name__)
 
 TG_LIMIT = 4096
+#: Ограничение Telegram на длину подписи к файлу
+CAPTION_LIMIT = 1024
 #: Максимум сообщений с текстом одного письма; остальное — файлом
 MAX_BODY_MESSAGES = 5
 
@@ -95,26 +98,45 @@ async def send_email(
         chunks[-1] += "\n\n" + t("email.too_long")
 
     multiple = has_multiple_recipients(email)
-    for i, chunk in enumerate(chunks):
-        is_last = i == len(chunks) - 1
-        await bot.send_message(
-            chat_id,
-            chunk,
-            reply_markup=email_actions(ref_id, multiple) if is_last else None,
-            disable_web_page_preview=True,
-        )
-
-    # Вложения письма
-    for att in email.attachments:
+    # Если письмо короткое, Telegram позволяет прикрепить его текстом к вложению.
+    # Отдельное сообщение с письмом тогда не нужно.
+    first_attachment = email.attachments[0] if email.attachments else None
+    text_as_caption = (
+        first_attachment is not None
+        and not truncated
+        and len(chunks) == 1
+        and len(chunks[0]) <= CAPTION_LIMIT
+    )
+    sent_as_caption = False
+    if text_as_caption:
         try:
             await bot.send_document(
                 chat_id,
-                BufferedInputFile(att.content, filename=att.filename),
-                caption=t("email.attachment_caption", name=att.filename),
+                BufferedInputFile(first_attachment.content, filename=first_attachment.filename),
+                caption=chunks[0],
+                reply_markup=email_actions(ref_id, multiple),
             )
+            sent_as_caption = True
+        except TelegramAPIError as exc:
+            logger.warning("Не удалось отправить письмо с вложением %s: %s", first_attachment.filename, exc)
+
+    if not sent_as_caption:
+        for i, chunk in enumerate(chunks):
+            is_last = i == len(chunks) - 1
+            await bot.send_message(
+                chat_id,
+                chunk,
+                reply_markup=email_actions(ref_id, multiple) if is_last else None,
+                disable_web_page_preview=True,
+            )
+
+    # Остальные вложения — без подписей, название файла Telegram показывает сам
+    remaining = email.attachments[1:] if sent_as_caption else email.attachments
+    for att in remaining:
+        try:
+            await bot.send_document(chat_id, BufferedInputFile(att.content, filename=att.filename))
         except TelegramAPIError as exc:
             logger.warning("Не удалось отправить вложение %s: %s", att.filename, exc)
-            await bot.send_message(chat_id, t("email.attachment_failed", name=att.filename, error=str(exc)))
 
     # Полный текст, если он не поместился
     if truncated:

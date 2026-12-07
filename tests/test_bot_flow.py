@@ -201,7 +201,11 @@ async def test_full_flow(tmp_path):
     await poller.poll_all()
     new_mail_text = next(t for t in session.texts() if "Новое письмо" in t)
     assert "me@yandex.ru" in new_mail_text and "Отчёт за неделю" in new_mail_text
-    assert any(getattr(r, "caption", "") and "план.xlsx" in r.caption for r in session.of("SendDocument"))
+    # Короткое письмо уходит подписью к вложению, без отдельного сообщения с файлом
+    documents = session.of("SendDocument")
+    assert len(documents) == 1
+    assert "Новое письмо" in (documents[0].caption or "")
+    assert not (documents[0].caption or "").startswith("📎")
     assert (await repo.list_accounts(user_id))[0].last_uid == 11
 
     # --- ответ из нескольких сообщений
